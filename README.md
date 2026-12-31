@@ -56,6 +56,16 @@ and the launcher passes it to the decoder unchanged.
 If the graphics driver fails the check at the start, or the browser crashes twice in a row within its first minute, it
 draws in software until the next update. Hardware video stays on.
 
+## Quickstart
+
+Resolve the latest Linux Chromium Canary commit, check all patches without stopping on the first failure, and run lint:
+
+```sh
+eval "$(python3 source/container/resolve-canary.py)"
+python3 source/container/check-patches-report.py source/patches /path/to/neva-chromium "$CANARY_COMMIT" --json /tmp/canary-conflicts.json
+cd source && sh tools/lint.sh
+```
+
 ## TV Tools
 
 The browser comes with TV Tools, an extension made for the TV. Its button is pinned to the toolbar: press it for quick
