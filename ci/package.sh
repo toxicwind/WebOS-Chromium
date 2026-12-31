@@ -1,9 +1,13 @@
 #!/bin/bash
 # package.sh VARIANT VERSION SOURCE_REPO SHA: browser/browser.tar.zst + launcher/cnrun + NSS + old-tv-libs/ -> ipk/<id>_<version>_arm.ipk
-#   VARIANT is "default": the app id and title from config.env
+#   VARIANT is "default" or "canary": app id and title come from config.env (overridden by prep-cn.sh for canary)
 set -euo pipefail
 V=$1 VER=$2 REPO=$3 SHA=$4
 S=$GITHUB_WORKSPACE/wc/source
+case "$V" in
+default|canary) ;;
+*) echo "unknown variant $V"; exit 1 ;;
+esac
 (cd browser && sha256sum -c SHA256SUMS)
 strings launcher/cnrun | grep -q "Press Back again to exit" || { echo "launcher looks wrong"; exit 1; }
 command -v arm-linux-gnueabi-strip > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq binutils-arm-linux-gnueabi > /dev/null; }

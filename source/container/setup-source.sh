@@ -12,13 +12,26 @@ mkdir -p "$CIPD_CACHE_DIR"
 export PATH="$PATH:$DEPOT"
 
 mkdir -p "$REPO"
-if [ "$(cat "$REPO/.cn-commit" 2>/dev/null || true)" != "$C159_COMMIT" ]; then
-	log "writing .gclient for $C159_REPO @ $C159_COMMIT"
+SOURCE_CHANNEL=${SOURCE_CHANNEL:-stable}
+if [ "$SOURCE_CHANNEL" = "canary" ]; then
+	read -r CANARY_VERSION CANARY_COMMIT <<EOF
+$(python3 /opt/cn/container/resolve-canary.py | awk -F= '{print $2}' | paste -sd' ')
+EOF
+	TARGET_REPO=${CANARY_NEVA_REPO:-$C159_REPO}
+	TARGET_COMMIT=${CANARY_COMMIT}
+	log "canary resolved: $CANARY_VERSION @ $TARGET_COMMIT (base ${CANARY_NEVA_REF:-neva-main-canary} / fallback ${CANARY_NEVA_FALLBACK_REF:-neva-main-rolling})"
+else
+	TARGET_REPO=${C159_REPO}
+	TARGET_COMMIT=${C159_COMMIT}
+fi
+
+if [ "$(cat "$REPO/.cn-commit" 2>/dev/null || true)" != "$TARGET_COMMIT" ]; then
+	log "writing .gclient for $TARGET_REPO @ $TARGET_COMMIT"
 	cat > "$REPO/.gclient" <<EOF
 solutions = [
   {
     "name": "src",
-    "url": "${C159_REPO}@${C159_COMMIT}",
+    "url": "${TARGET_REPO}@${TARGET_COMMIT}",
     "deps_file": "DEPS",
     "managed": False,
     "custom_deps": {},
@@ -126,7 +139,7 @@ rust_v=$("$RUSTC" --version)
 node_v=$("$NODE_DIR/bin/node" --version)
 log "clang: $clang_v | gn: $gn_v | rustc: $rust_v | node: $node_v | ninja: $(ninja --version)"
 
-echo "$C159_COMMIT" > "$REPO/.cn-commit"
+echo "$TARGET_COMMIT" > "$REPO/.cn-commit"
 
 # Drop all .git metadata and CIPD cache so src.tar.zst fits comfortably under CI cache limits.
 log "removing .git dirs and cipd cache to shrink snapshot"
@@ -144,6 +157,6 @@ SNAP_TAR_OPTS=(--exclude=c159/src/out)
 snap_save src "$W" c159 depot_tools
 snap_bytes=$(stat -c %s "$SNAP/src.tar.zst")
 log "src.tar.zst bytes=$snap_bytes"
-$META set "$SNAP/src.json" commit="$C159_COMMIT" clang="$clang_v" gn="$gn_v" rustc="$rust_v" node="$node_v"
-st status=done commit="$C159_COMMIT" clang="$clang_v" src_snapshot_bytes="$snap_bytes"
+$META set "$SNAP/src.json" commit="$TARGET_COMMIT" clang="$clang_v" gn="$gn_v" rustc="$rust_v" node="$node_v"
+st status=done commit="$TARGET_COMMIT" clang="$clang_v" src_snapshot_bytes="$snap_bytes"
 push_log

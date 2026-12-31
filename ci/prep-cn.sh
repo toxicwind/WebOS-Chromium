@@ -11,6 +11,12 @@ grep -q '^cc_wrapper = "ccache"' "$A" || { echo "args.gn: no cc_wrapper line"; e
 sed -i 's/^cc_wrapper = "ccache".*/cc_wrapper = ""   # CI: no ccache (the build folder carries the state between jobs)/' "$A"
 case "$V" in
 default) ;;
+canary)
+	{
+		echo "SOURCE_CHANNEL=canary"
+		sed -n 's/^CANARY_APP_ID=/APP_ID=/p; s/^CANARY_APP_TITLE=/APP_TITLE=/p' "$B/cn/config.env"
+	} >> "$B/cn/config.env"
+	;;
 *) echo "unknown variant $V"; exit 1 ;;
 esac
 echo "args.gn changes for variant $V:"

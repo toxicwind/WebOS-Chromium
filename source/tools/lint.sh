@@ -21,12 +21,22 @@ cppcheck --quiet --enable=warning,performance,portability --platform=unix32 --st
 	--suppress=missingIncludeSystem --suppress=varFuncNullUB --inline-suppr --error-exitcode=1 $C
 
 echo "== shell"
-shellcheck -S warning package/run.sh package/launcher/build.sh container/*.sh tools/*.sh tools/*/*.sh
+shellcheck -S warning package/run.sh package/launcher/build.sh container/*.sh tools/*.sh tools/*/*.sh ../ci/*.sh
 
 echo "== Python"
 python3 -m pyflakes package modalapp container tools tvproto
 
 echo "== JavaScript"
 node node_modules/eslint/bin/eslint.js package/ext/tvtools
+
+echo "== patch index"
+python3 - <<'CHECK_IDX'
+import os, sys
+pdir = "patches"
+idx = open(os.path.join(pdir, "INDEX.md"), encoding="utf-8").read()
+missing = [f for f in sorted(os.listdir(pdir)) if f.endswith(".patch") and f not in idx]
+if missing:
+    sys.exit("patches missing from INDEX.md: " + ", ".join(missing))
+CHECK_IDX
 
 echo "all checks passed"
