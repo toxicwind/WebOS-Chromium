@@ -77,8 +77,10 @@ image = (
 COMMON = dict(image=image, volumes={"/vol": vol})
 
 
-def _run(script, *args, build_id="", commit_every_min=0):
+def _run(script, *args, build_id="", commit_every_min=0, extra_env=None):
     env = dict(os.environ)
+    if extra_env:
+        env.update(extra_env)
     if build_id:
         env["BUILD_ID"] = build_id
     cmd = ["bash", f"/opt/cn/container/{script}", *[str(a) for a in args]]
@@ -117,9 +119,60 @@ def tvdata_check(build_id: str = ""):
     return _run("tvdata-check.sh", build_id=build_id)
 
 
+def _canary_env():
+    commit = CFG.get("CANARY_CHROMIUM_COMMIT", "").strip()
+    if not commit:
+        raise SystemExit("CANARY_CHROMIUM_COMMIT must be set in config.env")
+    return {
+        "SOURCE_CHANNEL": "canary",
+        "CANARY_CHROMIUM_COMMIT": commit,
+        "CANARY_CHROMIUM_VERSION": "162.0.8249.0",
+    }
+
+
 @app.function(**COMMON, cpu=8, memory=16384, timeout=3 * 3600)
 def setup_source(build_id: str = ""):
-    return _run("setup-source.sh", build_id=build_id)
+    return _run("setup-source.sh", build_id=build_id, commit_every_min=15, extra_env=_canary_env())
+
+
+@app.function(**COMMON, cpu=4, memory=8192, timeout=3600)
+def check_patches(build_id: str = ""):
+    env = dict(os.environ)
+    env.update(_canary_env())
+    if build_id:
+        env["BUILD_ID"] = build_id
+    commit = CFG["CANARY_CHROMIUM_COMMIT"].strip()
+    script = (
+        "set -euo pipefail; "
+        "source /opt/cn/container/lib.sh; "
+        "mkdir -p /vol/logs; "
+        "snap_restore src; "
+        f"python3 /opt/cn/container/check-patches-report.py /opt/cn/patches \"$REPO\" \"{commit}\" --json /vol/logs/patch-matrix-162.json"
+    )
+    print("+", script, flush=True)
+    rc = subprocess.run(["bash", "-c", script], env=env).returncode
+    vol.commit()
+    if rc != 0:
+        raise SystemExit(f"check_patches failed with exit code {rc} (report: /vol/logs/patch-matrix-162.json)")
+    return rc
+
+
+@app.function(**COMMON, cpu=8, memory=16384, timeout=4 * 3600)
+def preflight_162(build_id: str = ""):
+    _run("setup-source.sh", build_id=build_id, commit_every_min=15, extra_env=_canary_env())
+    commit = CFG["CANARY_CHROMIUM_COMMIT"].strip()
+    env = dict(os.environ)
+    env.update(_canary_env())
+    script = (
+        "set -euo pipefail; "
+        "source /opt/cn/container/lib.sh; "
+        "mkdir -p /vol/logs; "
+        f"python3 /opt/cn/container/check-patches-report.py /opt/cn/patches \"$REPO\" \"{commit}\" --json /vol/logs/patch-matrix-162.json"
+    )
+    print("+", script, flush=True)
+    rc = subprocess.run(["bash", "-c", script], env=env).returncode
+    vol.commit()
+    return rc
 
 
 @app.function(**COMMON, cpu=4, memory=8192, timeout=2 * 3600)
