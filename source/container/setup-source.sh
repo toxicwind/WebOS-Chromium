@@ -65,7 +65,11 @@ import ast, os, subprocess, sys
 
 repo = sys.argv[1]
 deps = open(os.path.join(repo, "src/DEPS"), encoding="utf-8").read()
-start = deps.index("#@name IS_NEVA_APPRUNTIME")
+marker = "#@name IS_NEVA_APPRUNTIME"
+if marker not in deps:
+    print(f"skip: {marker} not present in src/DEPS (upstream Canary 162)")
+    sys.exit(0)
+start = deps.index(marker)
 s_br = deps.index("#@{", start) + 3
 e_br = deps.index("#@}", s_br)
 block = "[" + deps[s_br:e_br] + "]"
