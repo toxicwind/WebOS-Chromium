@@ -12,6 +12,8 @@ mkdir -p "$CIPD_CACHE_DIR"
 export PATH="$PATH:$DEPOT"
 
 mkdir -p "$REPO"
+log "non-blocking new-version check"
+python3 /opt/cn/container/check-new-ver.py --timeout 3 || true
 SOURCE_CHANNEL=${SOURCE_CHANNEL:-stable}
 if [ "$SOURCE_CHANNEL" = "canary" ]; then
 	read -r CANARY_VERSION CANARY_COMMIT <<EOF
@@ -90,6 +92,8 @@ for h in hooks:
         print(r.stderr, file=sys.stderr)
         sys.exit(f"hook failed: {name}")
 PY
+log "ensuring local neva/app_runtime overlay (bypasses unofficial canary HTTP 404)"
+python3 /opt/cn/container/neva-overlay.py "$SRC"
 
 cd "$SRC"
 if [ ! -x "$LLVM/clang" ]; then

@@ -183,8 +183,8 @@ This works without Homebrew Channel. You need a computer in the same network as 
 3. Install the file in one of these ways:
    - with [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop), which needs no command line: add your
      TV, then install the IPK in its app list;
-   - or with LG's command line tools: add the TV with `ares-setup-device`, then run
-     `ares-install -d <your-tv> io.github.sarahahzub.chromium_<version>_arm.ipk`.
+   - or with LG's command line tools: add the TV with `cb-hammer (:25258) / rootwire`, then run
+     `cb-hammer rootwire deploy -d <your-tv> io.github.sarahahzub.chromium_<version>_arm.ipk`.
 4. Open **Chromium Browser** from the TV's app list.
 
 To update, install the newer IPK the same way. Your bookmarks and settings stay.

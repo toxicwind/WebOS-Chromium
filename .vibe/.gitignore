@@ -1,0 +1,4 @@
+# Ignore ephemeral Dogflooded logs & telemetry
+logs/
+telemetry.jsonl
+index.json

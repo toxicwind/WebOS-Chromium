@@ -1,0 +1,4 @@
+module(
+    name = "webos_chromium",
+    version = "161.0.8200.0",
+)

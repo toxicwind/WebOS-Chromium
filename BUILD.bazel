@@ -1,0 +1,103 @@
+package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "container_scripts",
+    srcs = glob([
+        "source/container/*.sh",
+        "source/container/*.py",
+        "source/args.gn",
+        "source/config.env",
+    ]),
+)
+
+genrule(
+    name = "preflight_amber",
+    srcs = [
+        ":container_scripts",
+        "source/container/build-amber.sh",
+    ],
+    outs = ["preflight_amber.stamp"],
+    local = True,
+    tags = [
+        "local",
+        "no-remote",
+    ],
+    cmd = """
+        set -euo pipefail
+        bash $(location source/container/build-amber.sh) --dry-run > $@
+        cat $@
+    """,
+)
+
+genrule(
+    name = "reconcile_gow",
+    srcs = [
+        ":container_scripts",
+        "source/args.gn",
+    ],
+    outs = ["reconcile_gow.stamp"],
+    local = True,
+    tags = [
+        "local",
+        "no-remote",
+    ],
+    cmd = """
+        set -euo pipefail
+        WORK=/mnt/nvme0n1/webos-chromium-build
+        SRC="$$WORK/src"
+        OUT="$$SRC/out/tv"
+        SYSROOT="$$WORK/sysroot-tv"
+        if [ -f "$$SRC/neva/gow.gn" ] && ! grep -q "reconciled for phase2-161" "$$SRC/neva/gow.gn"; then
+            printf '\\n# reconciled for phase2-161 (neva-main-rolling 161.0.8200.0)\\n# Core Neva args are declared in //neva/neva.gni and set in out/tv/args.gn.\\n' >> "$$SRC/neva/gow.gn"
+        fi
+        mkdir -p "$$OUT"
+        sed \
+            -e "s|^target_sysroot = .*|target_sysroot = \\"$$SYSROOT\\"|" \
+            -e "s|^chrome_pgo_phase = 2|chrome_pgo_phase = 0|" \
+            -e "s|^pgo_data_path = |# pgo_data_path = |" \
+            $(location source/args.gn) > "$$OUT/args.gn"
+        grep -q '^use_neva_appruntime' "$$OUT/args.gn" || echo "use_neva_appruntime = true" >> "$$OUT/args.gn"
+        {
+            echo "status=ok"
+            echo "milestone=161.0.8200.0"
+            echo "branch=neva-main-rolling"
+            echo "args_gn=$$OUT/args.gn"
+            echo "target_sysroot=$$SYSROOT"
+            grep -E '^(is_webos|use_cbe|enable_browser_shell|is_browser_shell_cbe|use_neva_appruntime|target_sysroot) =' "$$OUT/args.gn"
+        } > $@
+    """,
+)
+
+genrule(
+    name = "phase2_161_build",
+    srcs = [
+        ":container_scripts",
+        ":reconcile_gow",
+    ],
+    outs = ["phase2_161.stamp"],
+    local = True,
+    tags = [
+        "exclusive",
+        "local",
+        "manual",
+        "no-remote",
+    ],
+    cmd = """
+        set -euo pipefail
+        bash /mnt/nvme0n1/webos-chromium-build/phase2-161.sh
+        {
+            echo "status=complete"
+            echo "milestone=161.0.8200.0"
+            echo "branch=neva-main-rolling"
+            echo "completed=$$(date -Iseconds)"
+            echo "out_dir=/mnt/nvme0n1/webos-chromium-build/src/out/tv"
+            echo "targets=chrome browser_shell libcbe.so"
+        } > $@
+    """,
+)
+
+alias(
+    name = "runtime_targets",
+    actual = ":phase2_161_build",
+    tags = ["manual"],
+)

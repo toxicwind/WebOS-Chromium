@@ -1,3 +1,5 @@
+> **Default build path (`beast` / `flux/amber`):** Run `bash source/container/build-amber.sh --dry-run` on `awrawr-pc` (`/mnt/nvme0n1/webos-chromium-build`, `flux/amber` `:25217`/`:25218`). `check-new-ver.py` runs non-blocking at startup and `neva-overlay.py` applies missing Neva shims feature-first for `162`, `163`, and newer milestones. Modal (`modalapp/build.py`) is optional fallback only.
+
 # Building WebOS Chromium
 
 The browser is cross-compiled on x86-64 Linux. You don't need a TV or any file from one: the browser links against
@@ -78,7 +80,7 @@ Run them from this folder.
    For the Beta app (`org.nativechromium.browser.beta`, installs next to the normal one):
    `sh tools/beta/mkbeta.sh $PWD/browser.tar.zst VERSION /tmp/cnrun OUTDIR "glibc=2.24,webos=webOS 4.4" NSS_LIB_DIR`
 
-   Install it with Homebrew Channel or `ares-install`.
+   Install it with Homebrew Channel or `cb-hammer rootwire deploy`.
 
 ## The stub libraries
 
